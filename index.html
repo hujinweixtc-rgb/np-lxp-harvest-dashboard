@@ -1880,6 +1880,13 @@
           </div>
         </div>
         <div class="field span2">
+          <label><span data-cn="策划PIC" data-en="Planning PIC">策划PIC</span></label>
+          <div class="multi-select" data-key="pic">
+            <button class="multi-button" type="button"><span id="picLabel"><span data-cn="全部策划" data-en="All PICs">全部策划</span></span></button>
+            <div class="multi-panel" id="picPanel"></div>
+          </div>
+        </div>
+        <div class="field span2">
           <label><span data-cn="DMS 一级标签" data-en="DMS L1 Tag">DMS 一级标签</span></label>
           <div class="multi-select" data-key="tag1">
             <button class="multi-button" type="button"><span id="tag1Label"><span data-cn="全部一级标签" data-en="All L1 Tags">全部一级标签</span></span></button>
@@ -2254,6 +2261,7 @@
       brand: [],
       country: [],
       product: [],
+      pic: [],
       tag1: [],
       tag2: [],
       materialTypes: [...DEFAULT_TYPES],
@@ -2284,13 +2292,13 @@
         sell: { key: 'spend', dir: -1 },
         copy: { key: 'spend', dir: -1 }
       },
-      options: { brand: [], country: [], product: [], tag1: [], tag2: [] },
+      options: { brand: [], country: [], product: [], pic: [], tag1: [], tag2: [] },
       // 产品 / 标签英文字典（来自《投放产品名称管理.xlsx》与既有译文缓存）
       displayEn: { products: {}, tags: {} },
       chineseFilter: 'all', // all | cn（仅华人素材） | non（非华人素材）
       originType: '图文', // 国内/本地化图文对比模块的素材类型：图文 | 视频 | all
-      multiSearch: { brand: '', country: '', product: '', tag1: '', tag2: '' },
-      multiMode: { brand: 'default', country: 'default', product: 'default', tag1: 'default', tag2: 'default' },
+      multiSearch: { brand: '', country: '', product: '', pic: '', tag1: '', tag2: '' },
+      multiMode: { brand: 'default', country: 'default', product: 'default', pic: 'default', tag1: 'default', tag2: 'default' },
       ageExpanded: new Set(),
       ageListenerBound: false,
       initialized: false
@@ -2588,12 +2596,13 @@
         if (!matchesMaterialCreated(row)) continue;
         if (!state.materialTypes.includes(row.materialType)) continue;
         if (!matchesMulti('product', row.product)) continue;
+        if (!matchesMulti('pic', row.planPicName)) continue;
         if (!matchesMulti('tag1', row.tag1)) continue;
         if (!matchesMulti('tag2', row.tag2)) continue;
         if (query) {
           const haystack = [
             row.adName, row.adsetName, row.campaignName, row.materialCode, row.postCode, row.product,
-            row.graphicType, row.adDetail, row.tag1, row.tag2, row.tag3, row.investor
+            row.graphicType, row.adDetail, row.tag1, row.tag2, row.tag3, row.investor, row.planPicName
           ].join(' ').toLowerCase();
           if (!haystack.includes(query)) continue;
         }
@@ -3391,6 +3400,7 @@
       if (!matchesMulti('brand', row.brand)) return false;
       if (!matchesMulti('country', row.country)) return false;
       if (!matchesMulti('product', row.product)) return false;
+      if (!matchesMulti('pic', row.planPicName)) return false;
       if (!state.materialTypes.includes(row.materialType)) return false;
       if (state.materialFrom || state.materialTo) {
         const day = row.createdAt || '';
@@ -3401,7 +3411,7 @@
       if (state.query) {
         const haystack = [
           row.materialId, row.materialName, row.adName, row.product, row.country,
-          row.materialType, row.graphicType, row.tag1, row.tag2, row.tag3
+          row.materialType, row.graphicType, row.tag1, row.tag2, row.tag3, row.planPicName
         ].join(' ').toLowerCase();
         if (!haystack.includes(state.query)) return false;
       }
@@ -4685,13 +4695,14 @@
       const selected = state[key];
       if (!selected.length) return fallback;
       if (selected.length === 1) return translateName(selected[0]);
-      return `${selected.length} 项已选`;
+      return `${selected.length} ${t('项已选','selected')}`;
     }
 
     function fallbackText(key) {
       if (key === 'brand') return t('全部品牌','All Brands');
       if (key === 'country') return t('全部国家','All Countries');
       if (key === 'product') return t('全部产品','All Products');
+      if (key === 'pic') return t('全部策划','All PICs');
       if (key === 'tag1') return t('全部一级标签','All L1 Tags');
       return t('全部主题','All Topics');
     }
@@ -4700,6 +4711,7 @@
       if (key === 'brand') return t('搜索品牌','Search brand');
       if (key === 'country') return t('搜索国家','Search country');
       if (key === 'product') return t('搜索产品','Search product');
+      if (key === 'pic') return t('搜索策划PIC','Search PIC');
       if (key === 'tag1') return t('搜索一级标签','Search L1 tag');
       return t('搜索主题','Search topic');
     }
@@ -4720,8 +4732,8 @@
       if (empty) empty.classList.toggle('search-hidden', matches > 0);
     }
 
-    // 多选筛选按此顺序级联：品牌 → 国家 → 产品 → 一级标签 → 二级标签
-    const MULTI_CHAIN = ['brand', 'country', 'product', 'tag1', 'tag2'];
+    // 多选筛选按此顺序级联：品牌 → 国家 → 产品 → 一级标签 → 二级标签 → 策划PIC
+    const MULTI_CHAIN = ['brand', 'country', 'product', 'tag1', 'tag2', 'pic'];
 
     // 级联选项：每个下拉只列出「上游筛选」口径下实际存在的值。
     // 例如只选 SKT 品牌时，国家下拉里只出现 MY，不再出现 ID。
@@ -4786,11 +4798,13 @@
       state.options.product = collect('product');
       state.options.tag1 = collect('tag1');
       state.options.tag2 = collect('tag2');
+      state.options.pic = collect('planPicName');
       renderMulti('brand', t('全部品牌','All Brands'));
       renderMulti('country', t('全部国家','All Countries'));
       renderMulti('product', t('全部产品','All Products'));
       renderMulti('tag1', t('全部一级标签','All L1 Tags'));
       renderMulti('tag2', t('全部主题','All Topics'));
+      renderMulti('pic', t('全部策划','All PICs'));
     }
 
     function toggleMulti(key, value) {
@@ -4818,10 +4832,11 @@
       state.brand = [];
       state.country = [];
       state.product = [];
+      state.pic = [];
       state.tag1 = [];
       state.tag2 = [];
-      state.multiSearch = { brand: '', country: '', product: '', tag1: '', tag2: '' };
-      state.multiMode = { brand: 'default', country: 'default', product: 'default', tag1: 'default', tag2: 'default' };
+      state.multiSearch = { brand: '', country: '', product: '', pic: '', tag1: '', tag2: '' };
+      state.multiMode = { brand: 'default', country: 'default', product: 'default', pic: 'default', tag1: 'default', tag2: 'default' };
       state.materialTypes = [...DEFAULT_TYPES];
       $('from').value = state.raw?.filters?.performanceFrom || '';
       $('to').value = state.raw?.filters?.performanceTo || '';
@@ -4861,6 +4876,7 @@
       if (state.materialTo) params.set('materialTo', state.materialTo);
       if (state.query) params.set('q', state.query);
       if (state.product.length) params.set('product', state.product.join('|'));
+      if (state.pic.length) params.set('pic', state.pic.join('|'));
       if (state.tag1.length) params.set('tag1', state.tag1.join('|'));
       if (state.tag2.length) params.set('tag2', state.tag2.join('|'));
       if (state.materialTypes.length !== DEFAULT_TYPES.length) params.set('type', state.materialTypes.join('|'));
@@ -4907,6 +4923,7 @@
       state.chineseFilter = cnParam === 'cn' || cnParam === 'non' ? cnParam : 'all';
       document.querySelectorAll('#chineseFilter .cn-mode').forEach(b => b.classList.toggle('active', b.dataset.cn === state.chineseFilter));
       state.product = params.get('product') ? params.get('product').split('|') : [];
+      state.pic = params.get('pic') ? params.get('pic').split('|') : [];
       state.tag1 = params.get('tag1') ? params.get('tag1').split('|') : [];
       state.tag2 = params.get('tag2') ? params.get('tag2').split('|') : [];
       const parseRange = key => {
@@ -4925,11 +4942,12 @@
       $('roiMax').value = state.roiMax ?? '';
       $('cpcMin').value = state.cpcMin ?? '';
       $('cpcMax').value = state.cpcMax ?? '';
-      state.multiSearch = { brand: '', country: '', product: '', tag1: '', tag2: '' };
+      state.multiSearch = { brand: '', country: '', product: '', pic: '', tag1: '', tag2: '' };
       state.multiMode = {
         brand: state.brand.length ? 'custom' : 'default',
         country: state.country.length ? 'custom' : 'default',
         product: state.product.length ? 'custom' : 'default',
+        pic: state.pic.length ? 'custom' : 'default',
         tag1: state.tag1.length ? 'custom' : 'default',
         tag2: state.tag2.length ? 'custom' : 'default'
       };
@@ -5279,7 +5297,8 @@
       if (resetFilters) {
         state.brand = [];
         state.country = [];
-          state.product = [];
+        state.product = [];
+        state.pic = [];
         state.tag1 = [];
         state.tag2 = [];
         $('from').value = state.raw.filters?.performanceFrom || '';
