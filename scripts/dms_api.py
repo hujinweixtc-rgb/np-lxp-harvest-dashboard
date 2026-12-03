@@ -72,10 +72,17 @@ brand_label = {"NP": "NP（NextPrime）", "LXP": "LXP", "FR": "FR", "SKT": "SKT�
 # 其余品牌保持全量历史。日期可用 DASH_MATERIAL_CREATED_FROM 调整。
 MATERIAL_CREATED_FROM = os.environ.get("DASH_MATERIAL_CREATED_FROM", "2026-09-01").strip()
 SCOPED_COMBOS = {"SKT-MY"}
+# 需要增量刷新素材库的 combo：SKT 基数大只留近期，FR 缓存也容易停更需定期补新。
+# 注意这里只控制「是否增量拉取」，不影响 keep_scoped_material 的历史收敛（仅 SKT 收敛）。
+REFRESH_COMBOS = {"SKT-MY", "FR-MY"}
 
 
 def is_scoped_combo(key):
     return key in SCOPED_COMBOS and bool(MATERIAL_CREATED_FROM)
+
+
+def is_refresh_combo(key):
+    return key in REFRESH_COMBOS and bool(MATERIAL_CREATED_FROM)
 
 
 def material_created_at(row):
@@ -110,8 +117,15 @@ class Dms:
             "referer": f"https://{host}/dms/{country}/ad/",
             "tenant-id": str(tenant),
             "user-agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                           "(KHTML, like Gecko) Chrome/154.0.0.0 Safari/537.36"),
+                           "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"),
         }
+        # FR（bersamadms）2026-12 起要求这些 header，否则接口统一返回 500 Network Error。
+        # fm-domain-id 必须是 tenant id（202），旧版的 "0" 已失效。
+        if "bersamadms" in host:
+            self.headers["fm-domain-id"] = "202"
+            self.headers["fm-uid"] = "43422"
+            self.headers["require-access-cache"] = "1"
+            self.headers["hash"] = "#/place/material"
 
     def post(self, path, body, retries=4):
         data = json.dumps(body).encode()

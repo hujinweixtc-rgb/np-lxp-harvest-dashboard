@@ -27,7 +27,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from dms_api import (COMBOS, Dms, MATERIAL_CREATED_FROM, is_scoped_combo,  # noqa: E402
+from dms_api import (COMBOS, Dms, MATERIAL_CREATED_FROM, is_refresh_combo,  # noqa: E402
                      keep_scoped_material, material_created_at)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -110,7 +110,7 @@ def main():
     results = []
     for combo in COMBOS:
         key = combo[0]
-        if not is_scoped_combo(key):
+        if not is_refresh_combo(key):
             continue
         if only and key not in only:
             continue

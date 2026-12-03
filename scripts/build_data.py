@@ -1061,6 +1061,27 @@ def main():
     if kept_posts or kept_dms:
         print(f"preserve previous snapshot: posts +{len(kept_posts)} dms +{len(kept_dms)}", flush=True)
 
+    # 策划 PIC 回填：保留下来的旧快照行 & 素材库晚于快照入库的素材，planPicName 可能为空。
+    # 素材库（raw/<combo>/materials.json）是权威来源，按 materialCode 回填空值。
+    # 只填空、不覆盖已有值；素材库增量刷新后在这里统一生效。
+    pic_by_code = {}
+    for combo in COMBO_KEYS:
+        for m in (load(os.path.join(RAW, combo, "materials.json"), []) or []):
+            code = str((m or {}).get("materialCode") or "").strip()
+            pic = str((m or {}).get("planPicName") or "").strip()
+            if code and pic and code not in pic_by_code:
+                pic_by_code[code] = pic
+    pic_filled = 0
+    for row in posts + dms_rows:
+        if str(row.get("planPicName") or "").strip():
+            continue
+        code = str(row.get("materialCode") or row.get("key") or "").strip()
+        if code and pic_by_code.get(code):
+            row["planPicName"] = pic_by_code[code]
+            pic_filled += 1
+    if pic_filled:
+        print(f"planPicName backfilled from library: {pic_filled} rows", flush=True)
+
     # 华人素材打标：放在合并旧快照之后，确保保留下来的行也一并标记
     chinese_count = tag_chinese_materials(posts, dms_rows)
     print(f"chinese materials: {chinese_count} posts", flush=True)

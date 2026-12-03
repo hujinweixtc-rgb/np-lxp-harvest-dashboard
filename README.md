@@ -267,6 +267,13 @@ git push origin main
   （遇到整页早于下限即停），与现有库按编码合并；同时两处白名单改为
   「素材库编码 ∪ 行自身创建时间 ≥ 下限」双保险，即使增量刷新滞后也不会再卡死。
   修复后 SKT 素材追到 11-24，11 月素材 177 → 222。
+- **FR-MY 素材库停更 / 策划PIC 空值（2026-12-03 修复）**：FR 素材库缓存停在 11-11，
+  11-12 之后新建素材的 `planPicName` 取不到，看板兜底成「未标注」（如 SC2611170234
+  实为陈耀菲 Faye）。刷新范围扩到 FR-MY（`REFRESH_COMBOS`，注意收敛仍只对 SKT 生效）；
+  `build_data.py` 合并旧快照后按素材库 `planPicName` 统一回填空值，保证保留下来的旧行
+  也能补上。另：bersamadms 接口 12 月起要求 `fm-domain-id: 202` / `fm-uid` / 
+  `require-access-cache` 等 header（旧版 `fm-domain-id: 0` 会统一返回 500 Network Error），
+  已同步到 `dms_api.py`，同时更新 FR token。修复后 FR-MY 空 PIC 81 → 0。
 - 关键词提取同样默认只跑 `>= 2026-09-01` 创建的素材（`DASH_THEME_CREATED_FROM`），避免免费额度
   被历史长尾吃光；已有关键词缓存照常展示，不受该下限影响。新建素材的关键词由每次刷新
   末尾的 `refresh_themes.py` 增量补齐。
